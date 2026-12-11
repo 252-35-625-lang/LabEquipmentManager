@@ -3,7 +3,7 @@ package model;
 public abstract class LabAsset {
     private String assetId;
     private String assetName;
-    private String status; // e.g., Available, Issued, Under Maintenance
+    private String status; 
 
     public LabAsset(String assetId, String assetName, String status) {
         this.assetId = assetId;

@@ -1,15 +1,44 @@
 package ui;
 
 import java.awt.*;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.awt.geom.RoundRectangle2D;
 import java.util.List;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
+import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
+import javax.swing.table.JTableHeader;
 import model.HardwareEquipment;
 import service.EquipmentService;
 
 public class EquipmentManagerGUI extends JFrame {
     private final EquipmentService service = new EquipmentService();
+
+    // Dark Slate Dashboard Palette
+    private static final Color BG_WINDOW = new Color(10, 15, 26);
+    private static final Color BG_CARD = new Color(18, 26, 42);
+    private static final Color BG_INPUT = new Color(27, 38, 59);
+    private static final Color BG_ROW_ALT = new Color(22, 32, 50);
+    private static final Color BG_ROW_SEL = new Color(26, 52, 86);
+    private static final Color BORDER_CARD = new Color(43, 58, 82);
+    private static final Color BORDER_INPUT = new Color(56, 74, 102);
+    private static final Color TEXT_PRIMARY = new Color(241, 245, 249);
+    private static final Color TEXT_MUTED = new Color(148, 163, 184);
+
+    // Action & Status Colors
+    private static final Color BTN_SEARCH_BLUE = new Color(37, 99, 235);
+    private static final Color BTN_SHOW_ALL = new Color(41, 53, 72);
+    private static final Color BTN_ADD_GREEN = new Color(16, 185, 129);
+    private static final Color BTN_UPDATE_INDIGO = new Color(79, 70, 229);
+    private static final Color BTN_DELETE_RED = new Color(219, 39, 119);
+    private static final Color BTN_FIND_SLATE = new Color(51, 65, 85);
+    private static final Color BTN_CLEAR_DARK = new Color(30, 41, 59);
+
+    private static final Color STATUS_AVAILABLE = new Color(16, 185, 129);
+    private static final Color STATUS_ISSUED = new Color(56, 189, 248);
+    private static final Color STATUS_MAINTENANCE = new Color(245, 158, 11);
 
     private JTextField txtAssetId;
     private JTextField txtAssetName;
@@ -20,13 +49,17 @@ public class EquipmentManagerGUI extends JFrame {
 
     private JTable equipmentTable;
     private DefaultTableModel tableModel;
-    private JLabel lblStats;
+    private JLabel lblTotalItems;
+    private JLabel lblAvailableItems;
+    private JLabel lblTotalValue;
 
     public EquipmentManagerGUI() {
         setTitle("Campus Lab & Hardware Asset Manager");
-        setSize(1150, 660);
+        setSize(1220, 720);
+        setMinimumSize(new Dimension(1000, 620));
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setLocationRelativeTo(null);
+        getContentPane().setBackground(BG_WINDOW);
 
         initComponents();
         refreshTable(service.getAllEquipment());
@@ -34,55 +67,117 @@ public class EquipmentManagerGUI extends JFrame {
     }
 
     private void initComponents() {
-        JPanel root = new JPanel(new BorderLayout(12, 12));
-        root.setBorder(new EmptyBorder(14, 14, 14, 14));
+        JPanel root = new JPanel(new BorderLayout(14, 14));
+        root.setBackground(BG_WINDOW);
+        root.setBorder(new EmptyBorder(14, 18, 14, 18));
 
-        // Top Header + Live Search
-        JPanel topPanel = new JPanel(new BorderLayout(10, 8));
-        JLabel titleLabel = new JLabel("CAMPUS LAB & HARDWARE ASSET MANAGER", SwingConstants.CENTER);
-        titleLabel.setFont(new Font("SansSerif", Font.BOLD, 22));
-        topPanel.add(titleLabel, BorderLayout.NORTH);
+        // --- TOP SECTION: Title + Dashboard Badge + Search Card ---
+        JPanel topSection = new JPanel(new BorderLayout(0, 12));
+        topSection.setOpaque(false);
 
-        JPanel searchBar = new JPanel(new BorderLayout(8, 0));
-        searchBar.setBorder(BorderFactory.createTitledBorder("Quick Search / Filter"));
-        txtSearch = new JTextField();
-        txtSearch.setToolTipText("Search by ID, equipment name, lab room, or status");
-        JButton btnFilter = new JButton("Search");
-        JButton btnShowAll = new JButton("Show All");
-        searchBar.add(new JLabel(" Keyword: "), BorderLayout.WEST);
-        searchBar.add(txtSearch, BorderLayout.CENTER);
+        JPanel titleRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 2));
+        titleRow.setOpaque(false);
 
-        JPanel searchActions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
-        searchActions.add(btnFilter);
-        searchActions.add(btnShowAll);
-        searchBar.add(searchActions, BorderLayout.EAST);
-        topPanel.add(searchBar, BorderLayout.SOUTH);
-
-        root.add(topPanel, BorderLayout.NORTH);
-
-        // Center Split: Left Form + Right Table
-        JPanel formPanel = new JPanel(new GridLayout(5, 2, 10, 14));
-        formPanel.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createTitledBorder("Equipment Details"),
-                new EmptyBorder(10, 10, 10, 10)
+        JLabel iconBox = new JLabel("⛨", SwingConstants.CENTER);
+        iconBox.setFont(new Font("Segoe UI Emoji", Font.PLAIN, 18));
+        iconBox.setForeground(STATUS_ISSUED);
+        iconBox.setOpaque(true);
+        iconBox.setBackground(new Color(56, 189, 248, 25));
+        iconBox.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(new Color(56, 189, 248, 90), 1),
+                new EmptyBorder(3, 8, 3, 8)
         ));
 
-        txtAssetId = new JTextField();
-        txtAssetName = new JTextField();
-        txtLabRoom = new JTextField();
-        cmbStatus = new JComboBox<>(new String[]{"Available", "Issued", "Under Maintenance"});
-        txtUnitCost = new JTextField();
+        JLabel lblTitle = new JLabel("CAMPUS LAB & HARDWARE ASSET MANAGER");
+        lblTitle.setFont(new Font("Segoe UI", Font.BOLD, 20));
+        lblTitle.setForeground(TEXT_PRIMARY);
 
-        formPanel.add(new JLabel("Asset ID:"));
-        formPanel.add(txtAssetId);
-        formPanel.add(new JLabel("Equipment Name:"));
-        formPanel.add(txtAssetName);
-        formPanel.add(new JLabel("Lab Room:"));
-        formPanel.add(txtLabRoom);
-        formPanel.add(new JLabel("Status:"));
-        formPanel.add(cmbStatus);
-        formPanel.add(new JLabel("Unit Cost (BDT):"));
-        formPanel.add(txtUnitCost);
+        JLabel lblBadge = new JLabel("v2.1 • Dashboard");
+        lblBadge.setFont(new Font("Segoe UI", Font.PLAIN, 12));
+        lblBadge.setForeground(TEXT_MUTED);
+        lblBadge.setOpaque(true);
+        lblBadge.setBackground(BG_INPUT);
+        lblBadge.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(BORDER_CARD, 1),
+                new EmptyBorder(3, 9, 3, 9)
+        ));
+
+        titleRow.add(iconBox);
+        titleRow.add(lblTitle);
+        titleRow.add(lblBadge);
+        topSection.add(titleRow, BorderLayout.NORTH);
+
+        // Quick Search / Filter Card
+        RoundedPanel searchCard = new RoundedPanel(14, BG_CARD, BORDER_CARD);
+        searchCard.setLayout(new BorderLayout(0, 8));
+        searchCard.setBorder(new EmptyBorder(12, 16, 14, 16));
+
+        JLabel lblSearchHeading = new JLabel("Quick Search / Filter");
+        lblSearchHeading.setFont(new Font("Segoe UI", Font.BOLD, 13));
+        lblSearchHeading.setForeground(TEXT_PRIMARY);
+        searchCard.add(lblSearchHeading, BorderLayout.NORTH);
+
+        JPanel searchInputRow = new JPanel(new BorderLayout(10, 0));
+        searchInputRow.setOpaque(false);
+
+        txtSearch = createDarkTextField("Search assets by name, ID, lab room, or status...");
+        JButton btnFilter = createActionButton("🔍 Search", BTN_SEARCH_BLUE, Color.WHITE);
+        JButton btnShowAll = createActionButton("Show All", BTN_SHOW_ALL, TEXT_PRIMARY);
+
+        JPanel searchButtons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        searchButtons.setOpaque(false);
+        searchButtons.add(btnFilter);
+        searchButtons.add(btnShowAll);
+
+        searchInputRow.add(txtSearch, BorderLayout.CENTER);
+        searchInputRow.add(searchButtons, BorderLayout.EAST);
+        searchCard.add(searchInputRow, BorderLayout.CENTER);
+
+        topSection.add(searchCard, BorderLayout.SOUTH);
+        root.add(topSection, BorderLayout.NORTH);
+
+        // --- CENTER SECTION: Equipment Details (Left) + Inventory Records (Right) ---
+        JPanel centerPanel = new JPanel(new BorderLayout(14, 0));
+        centerPanel.setOpaque(false);
+
+        // Left Card: Equipment Details
+        RoundedPanel formCard = new RoundedPanel(14, BG_CARD, BORDER_CARD);
+        formCard.setLayout(new BorderLayout(0, 12));
+        formCard.setPreferredSize(new Dimension(415, 0));
+        formCard.setBorder(new EmptyBorder(14, 16, 16, 16));
+
+        JLabel lblFormTitle = new JLabel("Equipment Details");
+        lblFormTitle.setFont(new Font("Segoe UI", Font.BOLD, 15));
+        lblFormTitle.setForeground(TEXT_PRIMARY);
+        formCard.add(lblFormTitle, BorderLayout.NORTH);
+
+        JPanel formFields = new JPanel(new GridLayout(5, 1, 0, 8));
+        formFields.setOpaque(false);
+
+        txtAssetId = createDarkTextField("Enter Asset ID");
+        txtAssetName = createDarkTextField("Enter Equipment Name");
+        txtLabRoom = createDarkTextField("Enter Lab Room");
+        cmbStatus = createDarkComboBox(new String[]{"Available", "Issued", "Under Maintenance"});
+        txtUnitCost = createDarkTextField("Enter Unit Cost (BDT)");
+
+        formFields.add(createLabeledInput("Asset ID", txtAssetId));
+        formFields.add(createLabeledInput("Equipment Name", txtAssetName));
+        formFields.add(createLabeledInput("Lab Room", txtLabRoom));
+        formFields.add(createLabeledInput("Status", cmbStatus));
+        formFields.add(createLabeledInput("Unit Cost (BDT)", txtUnitCost));
+
+        formCard.add(formFields, BorderLayout.CENTER);
+        centerPanel.add(formCard, BorderLayout.WEST);
+
+        // Right Card: Inventory Records
+        RoundedPanel tableCard = new RoundedPanel(14, BG_CARD, BORDER_CARD);
+        tableCard.setLayout(new BorderLayout(0, 10));
+        tableCard.setBorder(new EmptyBorder(14, 16, 14, 16));
+
+        JLabel lblTableTitle = new JLabel("Inventory Records");
+        lblTableTitle.setFont(new Font("Segoe UI", Font.BOLD, 15));
+        lblTableTitle.setForeground(TEXT_PRIMARY);
+        tableCard.add(lblTableTitle, BorderLayout.NORTH);
 
         String[] columns = {"Asset ID", "Equipment Name", "Lab Room", "Status", "Unit Cost"};
         tableModel = new DefaultTableModel(columns, 0) {
@@ -93,42 +188,63 @@ public class EquipmentManagerGUI extends JFrame {
         };
 
         equipmentTable = new JTable(tableModel);
-        equipmentTable.setRowHeight(24);
-        equipmentTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        configureTable(equipmentTable);
 
-        JScrollPane tableScroll = new JScrollPane(equipmentTable);
-        tableScroll.setBorder(BorderFactory.createTitledBorder("Inventory Records"));
+        JScrollPane scrollPane = new JScrollPane(equipmentTable);
+        scrollPane.setBorder(BorderFactory.createLineBorder(BORDER_CARD, 1));
+        scrollPane.getViewport().setBackground(BG_CARD);
+        scrollPane.setBackground(BG_CARD);
 
-        JSplitPane splitPane = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, formPanel, tableScroll);
-        splitPane.setDividerLocation(420);
-        splitPane.setResizeWeight(0.38);
-        root.add(splitPane, BorderLayout.CENTER);
+        tableCard.add(scrollPane, BorderLayout.CENTER);
+        centerPanel.add(tableCard, BorderLayout.CENTER);
 
-        // Bottom: Action Buttons + Summary Bar
-        JPanel bottomPanel = new JPanel(new BorderLayout(8, 8));
+        root.add(centerPanel, BorderLayout.CENTER);
 
-        JPanel buttonPanel = new JPanel(new GridLayout(1, 5, 10, 10));
-        JButton btnAdd = new JButton("Add Item");
-        JButton btnUpdate = new JButton("Update Item");
-        JButton btnDelete = new JButton("Delete Item");
-        JButton btnFindId = new JButton("Find by ID");
-        JButton btnClear = new JButton("Clear Form");
+        // --- BOTTOM SECTION: 5 Action Buttons + Summary Stats ---
+        JPanel bottomSection = new JPanel(new BorderLayout(0, 10));
+        bottomSection.setOpaque(false);
 
-        buttonPanel.add(btnAdd);
-        buttonPanel.add(btnUpdate);
-        buttonPanel.add(btnDelete);
-        buttonPanel.add(btnFindId);
-        buttonPanel.add(btnClear);
-        bottomPanel.add(buttonPanel, BorderLayout.NORTH);
+        JPanel actionBar = new JPanel(new GridLayout(1, 5, 12, 0));
+        actionBar.setOpaque(false);
 
-        lblStats = new JLabel();
-        lblStats.setFont(new Font("SansSerif", Font.BOLD, 13));
-        bottomPanel.add(lblStats, BorderLayout.SOUTH);
+        JButton btnAdd = createActionButton("+ Add Item", BTN_ADD_GREEN, Color.WHITE);
+        JButton btnUpdate = createActionButton("↻ Update Item", BTN_UPDATE_INDIGO, Color.WHITE);
+        JButton btnDelete = createActionButton("🗑 Delete Item", BTN_DELETE_RED, Color.WHITE);
+        JButton btnFindId = createActionButton("🔍 Find by ID", BTN_FIND_SLATE, TEXT_PRIMARY);
+        JButton btnClear = createActionButton("Clear Form", BTN_CLEAR_DARK, TEXT_PRIMARY);
 
-        root.add(bottomPanel, BorderLayout.SOUTH);
+        actionBar.add(btnAdd);
+        actionBar.add(btnUpdate);
+        actionBar.add(btnDelete);
+        actionBar.add(btnFindId);
+        actionBar.add(btnClear);
+        bottomSection.add(actionBar, BorderLayout.NORTH);
+
+        // Bottom Stats Strip
+        JPanel statsBar = new JPanel(new FlowLayout(FlowLayout.LEFT, 20, 4));
+        statsBar.setOpaque(false);
+
+        lblTotalItems = new JLabel("Total Items: 0");
+        lblTotalItems.setFont(new Font("Segoe UI", Font.BOLD, 13));
+        lblTotalItems.setForeground(TEXT_MUTED);
+
+        lblAvailableItems = new JLabel("✔ Available: 0");
+        lblAvailableItems.setFont(new Font("Segoe UI", Font.BOLD, 13));
+        lblAvailableItems.setForeground(STATUS_AVAILABLE);
+
+        lblTotalValue = new JLabel("Total Value: 0.00 BDT");
+        lblTotalValue.setFont(new Font("Segoe UI", Font.BOLD, 13));
+        lblTotalValue.setForeground(TEXT_PRIMARY);
+
+        statsBar.add(lblTotalItems);
+        statsBar.add(lblAvailableItems);
+        statsBar.add(lblTotalValue);
+        bottomSection.add(statsBar, BorderLayout.SOUTH);
+
+        root.add(bottomSection, BorderLayout.SOUTH);
         add(root);
 
-        // Event Listeners
+        // --- LISTENERS ---
         btnAdd.addActionListener(e -> handleAdd());
         btnUpdate.addActionListener(e -> handleUpdate());
         btnDelete.addActionListener(e -> handleDelete());
@@ -147,6 +263,186 @@ public class EquipmentManagerGUI extends JFrame {
             }
         });
     }
+
+    // --- STYLING HELPERS ---
+
+    private JPanel createLabeledInput(String title, JComponent component) {
+        JPanel panel = new JPanel(new BorderLayout(0, 4));
+        panel.setOpaque(false);
+        JLabel label = new JLabel(title);
+        label.setFont(new Font("Segoe UI", Font.BOLD, 12));
+        label.setForeground(TEXT_PRIMARY);
+        panel.add(label, BorderLayout.NORTH);
+        panel.add(component, BorderLayout.CENTER);
+        return panel;
+    }
+
+    private JTextField createDarkTextField(String placeholderOrHint) {
+        JTextField tf = new JTextField();
+        tf.setFont(new Font("Segoe UI", Font.PLAIN, 13));
+        tf.setBackground(BG_INPUT);
+        tf.setForeground(TEXT_PRIMARY);
+        tf.setCaretColor(STATUS_ISSUED);
+        tf.setToolTipText(placeholderOrHint);
+        tf.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(BORDER_INPUT, 1),
+                new EmptyBorder(6, 10, 6, 10)
+        ));
+        return tf;
+    }
+
+    private JComboBox<String> createDarkComboBox(String[] options) {
+        JComboBox<String> combo = new JComboBox<>(options);
+        combo.setFont(new Font("Segoe UI", Font.BOLD, 12));
+        combo.setBackground(BG_INPUT);
+        combo.setForeground(TEXT_PRIMARY);
+        combo.setBorder(BorderFactory.createLineBorder(BORDER_INPUT, 1));
+        return combo;
+    }
+
+    private JButton createActionButton(String text, Color baseColor, Color textColor) {
+        JButton button = new JButton(text) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setColor(getBackground());
+                g2.fill(new RoundRectangle2D.Float(0, 0, getWidth(), getHeight(), 10, 10));
+                g2.dispose();
+                super.paintComponent(g);
+            }
+        };
+        button.setFont(new Font("Segoe UI", Font.BOLD, 13));
+        button.setBackground(baseColor);
+        button.setForeground(textColor);
+        button.setFocusPainted(false);
+        button.setBorderPainted(false);
+        button.setContentAreaFilled(false);
+        button.setOpaque(false);
+        button.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        button.setBorder(new EmptyBorder(9, 14, 9, 14));
+
+        Color hover = baseColor.brighter();
+        button.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseEntered(MouseEvent e) {
+                button.setBackground(hover);
+            }
+
+            @Override
+            public void mouseExited(MouseEvent e) {
+                button.setBackground(baseColor);
+            }
+        });
+        return button;
+    }
+
+    private void configureTable(JTable table) {
+        table.setRowHeight(34);
+        table.setFont(new Font("Segoe UI", Font.PLAIN, 13));
+        table.setBackground(BG_CARD);
+        table.setForeground(TEXT_PRIMARY);
+        table.setGridColor(BORDER_CARD);
+        table.setShowVerticalLines(false);
+        table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        table.setSelectionBackground(BG_ROW_SEL);
+        table.setSelectionForeground(Color.WHITE);
+
+        JTableHeader header = table.getTableHeader();
+        header.setFont(new Font("Segoe UI", Font.BOLD, 13));
+        header.setBackground(BG_INPUT);
+        header.setForeground(TEXT_MUTED);
+        header.setPreferredSize(new Dimension(0, 36));
+        header.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, BORDER_CARD));
+
+        DefaultTableCellRenderer textRenderer = new DefaultTableCellRenderer() {
+            @Override
+            public Component getTableCellRendererComponent(JTable tbl, Object val, boolean isSelected,
+                                                           boolean hasFocus, int row, int col) {
+                JLabel lbl = (JLabel) super.getTableCellRendererComponent(tbl, val, isSelected, hasFocus, row, col);
+                lbl.setBorder(new EmptyBorder(0, 12, 0, 12));
+                if (!isSelected) {
+                    lbl.setBackground(row % 2 == 0 ? BG_CARD : BG_ROW_ALT);
+                    lbl.setForeground(TEXT_PRIMARY);
+                }
+                lbl.setHorizontalAlignment(SwingConstants.LEFT);
+                return lbl;
+            }
+        };
+
+        for (int i = 0; i < table.getColumnCount(); i++) {
+            if (i != 3) {
+                table.getColumnModel().getColumn(i).setCellRenderer(textRenderer);
+            }
+        }
+        table.getColumnModel().getColumn(3).setCellRenderer(new StatusPillRenderer());
+    }
+
+    private class StatusPillRenderer extends DefaultTableCellRenderer {
+        @Override
+        public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected,
+                                                       boolean hasFocus, int row, int column) {
+            JPanel rowPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 5));
+            rowPanel.setBackground(isSelected ? BG_ROW_SEL : (row % 2 == 0 ? BG_CARD : BG_ROW_ALT));
+
+            String status = value != null ? value.toString() : "";
+            Color pillColor;
+            if ("Available".equalsIgnoreCase(status)) {
+                pillColor = STATUS_AVAILABLE;
+            } else if ("Issued".equalsIgnoreCase(status)) {
+                pillColor = STATUS_ISSUED;
+            } else {
+                pillColor = STATUS_MAINTENANCE;
+            }
+
+            JLabel pill = new JLabel(status) {
+                @Override
+                protected void paintComponent(Graphics g) {
+                    Graphics2D g2 = (Graphics2D) g.create();
+                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                    g2.setColor(new Color(pillColor.getRed(), pillColor.getGreen(), pillColor.getBlue(), 38));
+                    g2.fill(new RoundRectangle2D.Float(0, 0, getWidth(), getHeight(), 14, 14));
+                    g2.setColor(new Color(pillColor.getRed(), pillColor.getGreen(), pillColor.getBlue(), 130));
+                    g2.draw(new RoundRectangle2D.Float(0, 0, getWidth() - 1, getHeight() - 1, 14, 14));
+                    g2.dispose();
+                    super.paintComponent(g);
+                }
+            };
+            pill.setFont(new Font("Segoe UI", Font.BOLD, 11));
+            pill.setForeground(pillColor);
+            pill.setBorder(new EmptyBorder(3, 10, 3, 10));
+
+            rowPanel.add(pill);
+            return rowPanel;
+        }
+    }
+
+    private static class RoundedPanel extends JPanel {
+        private final int arc;
+        private final Color fill;
+        private final Color border;
+
+        RoundedPanel(int arc, Color fill, Color border) {
+            this.arc = arc;
+            this.fill = fill;
+            this.border = border;
+            setOpaque(false);
+        }
+
+        @Override
+        protected void paintComponent(Graphics g) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setColor(fill);
+            g2.fill(new RoundRectangle2D.Float(0, 0, getWidth(), getHeight(), arc, arc));
+            g2.setColor(border);
+            g2.draw(new RoundRectangle2D.Float(0, 0, getWidth() - 1, getHeight() - 1, arc, arc));
+            g2.dispose();
+            super.paintComponent(g);
+        }
+    }
+
+    // --- BUSINESS LOGIC HANDLERS ---
 
     private void handleAdd() {
         Double cost = parseAndValidateInputs();
@@ -282,7 +578,7 @@ public class EquipmentManagerGUI extends JFrame {
                     item.getAssetName(),
                     item.getLabRoom(),
                     item.getStatus(),
-                    String.format("%.2f", item.getUnitCost())
+                    String.format("%.2f BDT", item.getUnitCost())
             });
         }
         updateStatsLabel();
@@ -292,8 +588,10 @@ public class EquipmentManagerGUI extends JFrame {
         int totalItems = service.getAllEquipment().size();
         int availableItems = service.getAvailableCount();
         double totalValue = service.getTotalInventoryValue();
-        lblStats.setText(String.format("Total Items: %d   |   Available: %d   |   Total Value: %.2f BDT",
-                totalItems, availableItems, totalValue));
+
+        lblTotalItems.setText("Total Items: " + totalItems);
+        lblAvailableItems.setText("✔ Available: " + availableItems);
+        lblTotalValue.setText(String.format("Total Value: %.2f BDT", totalValue));
     }
 
     private void loadSelectedRow() {
@@ -303,7 +601,8 @@ public class EquipmentManagerGUI extends JFrame {
             txtAssetName.setText(tableModel.getValueAt(row, 1).toString());
             txtLabRoom.setText(tableModel.getValueAt(row, 2).toString());
             cmbStatus.setSelectedItem(tableModel.getValueAt(row, 3).toString());
-            txtUnitCost.setText(tableModel.getValueAt(row, 4).toString());
+            String cleanCost = tableModel.getValueAt(row, 4).toString().replace(" BDT", "").trim();
+            txtUnitCost.setText(cleanCost);
         }
     }
 

@@ -126,12 +126,12 @@ public class EquipmentService {
                                 cost
                         ));
                     } catch (NumberFormatException ignored) {
-                        // Skip malformed row
+                       
                     }
                 }
             }
         } catch (IOException ignored) {
-            // Ignore unreadable file on startup
+           
         }
     }
 
